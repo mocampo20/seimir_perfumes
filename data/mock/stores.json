@@ -1,0 +1,20 @@
+[
+ {
+  "plataforma": "Amazon México",
+  "ofertas": 45,
+  "vendedores": 8,
+  "fuente": "Catalogo_perfumes_Mexico.xlsx"
+ },
+ {
+  "plataforma": "Liverpool",
+  "ofertas": 21,
+  "vendedores": 1,
+  "fuente": "Catalogo_perfumes_Mexico.xlsx"
+ },
+ {
+  "plataforma": "Mercado Libre México",
+  "ofertas": 66,
+  "vendedores": 27,
+  "fuente": "Catalogo_perfumes_Mexico.xlsx"
+ }
+]
