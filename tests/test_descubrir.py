@@ -51,7 +51,8 @@ def test_externos_filtran_registrados_duplicados_sin_fuente_y_comercial(real):
     x = r.datos["externas"][0]
     assert x["concentracion"] == "EDP" and x["fuentes"][0]["url"] == "https://resenas.example/nuevo" and x["fuentes"][0]["consultado"] == "2026-12-13"
     assert x["motivo"] == "Cítrico con madera."                                  # sin precios ni ofertas
-    assert r.datos["descartados"] == {"ya_registrados": 1, "sin_fuente": 1, "duplicados": 1, "otro_publico": 0, "sin_publico": 0}
+    assert r.datos["descartados"] == {"ya_registrados": 1, "sin_fuente": 1, "duplicados": 1, "otro_publico": 0, "sin_publico": 0,
+                                    "otra_categoria": 0, "sin_categoria": 0}
     assert "Bleu de Chanel" in n[0]["user"]["ya_registrados"]["Chanel"] and "nunca busques ni menciones precios" in n[0]["system"]
     # misma consulta: sale de la caché sin gastar; forzar vuelve a consultar
     assert ia.descubrir_externos({"p": 1}, [], set(), solo_cache=True).origen == "cache"
@@ -183,3 +184,82 @@ def test_pagina_publico_por_defecto_y_sin_inventar_clasificaciones():
     at.selectbox(key="ds_pub").set_value("Masculino").run()
     assert not at.exception and not any(b.label == "Obtener recomendaciones" for b in at.button)    # el catálogo importado no trae público: nada se asume
     assert any("sin clasificación de público" in c.value for c in at.caption)
+
+
+# ------------------------------------------------------------------ UX de «Descubrir perfumes nuevos»: caché vs. nueva consulta
+def _etiquetas(at):
+    return [b.label for b in at.button]
+
+
+def test_descubrir_caché_nueva_busqueda_y_fallo_conserva(real, monkeypatch):
+    n, falla = [], []
+
+    def f(cfg, system, user, max_salida, busqueda):
+        n.append(busqueda)
+        if falla:
+            raise ia.ErrorIA("red", "Falló la consulta de prueba.")
+        return ia.Respuesta(json.dumps(RESP), 100, 100, 1, FUENTES, cfg.modelo)
+
+    monkeypatch.setattr(ia, "llamar_anthropic", f)
+    at = AppTest.from_file(PAGINA, default_timeout=90).run()
+    at.radio(key="ds_modo").set_value("nuevos").run()
+    assert "Descubrir perfumes nuevos" in _etiquetas(at) and "Nueva búsqueda con IA" not in _etiquetas(at) and not n   # sin caché: acción principal
+    [b for b in at.button if b.label == "Descubrir perfumes nuevos"][0].click().run()
+    assert n == [True] and any("Nuevo Aroma" in m.value for m in at.markdown)
+    assert "Nueva búsqueda con IA" in _etiquetas(at) and "Actualizar descubrimiento (nueva consulta)" not in _etiquetas(at)   # sin botón redundante
+    # sesión nueva: la caché no consulta; ver el último es gratis y cambiar filtros tampoco consulta
+    at2 = AppTest.from_file(PAGINA, default_timeout=90).run()
+    at2.radio(key="ds_modo").set_value("nuevos").run()
+    assert {"Ver último descubrimiento", "Nueva búsqueda con IA"} <= set(_etiquetas(at2)) and not any("Nuevo Aroma" in m.value for m in at2.markdown)
+    [b for b in at2.button if b.label == "Ver último descubrimiento"][0].click().run()
+    assert n == [True] and any("Nuevo Aroma" in m.value for m in at2.markdown) and any("sin costo" in c.value for c in at2.caption)
+    at2.selectbox(key="ds_t").set_value("Verano").run()
+    assert n == [True]                                                             # cambiar filtros no consulta
+    at2.selectbox(key="ds_t").set_value("Cualquiera").run()
+    # nueva búsqueda explícita que falla: se conserva lo mostrado y no se pierde la caché
+    falla.append(1)
+    [b for b in at2.button if b.label == "Nueva búsqueda con IA"][0].click().run()
+    assert not at2.exception and len(n) == 2 and at2.error and any("Nuevo Aroma" in m.value for m in at2.markdown)
+
+
+# ------------------------------------------------------------------ categoría de perfumería
+def test_categoria_taxonomia_compartida_sin_duplicar_inspiracion():
+    from scentpilot import data
+    assert usuario.CATEGORIAS_BUSQUEDA[0] == "Cualquiera" and len(usuario.CATEGORIAS_BUSQUEDA) == 8
+    assert {"Comercial y accesible", "Independiente y artesanal"} <= set(data.CATEGORIAS) and "Inspiración" not in data.CATEGORIAS
+    c = pd.DataFrame([{"categoria": "Nicho", "clasificacion": None}, {"categoria": "Árabe", "clasificacion": "Inspiración"},
+                      {"categoria": "Sin clasificar", "clasificacion": None}])
+    assert usuario.mascara_categoria(c, "Nicho").tolist() == [True, False, False]          # sin clasificar queda fuera
+    assert usuario.mascara_categoria(c, "Inspiración").tolist() == [False, True, False]    # clasificación independiente, no categoría
+    assert usuario.mascara_categoria(c, "Cualquiera").all()
+
+
+def test_externos_categoria_valida_evidencia_y_filtra(real):
+    n = []
+
+    def x(nombre, **k):
+        return {"nombre": nombre, "marca": "Casa " + nombre, "concentracion": "EDP", "motivo": "Fresco.", "respaldo": ["https://resenas.example/nuevo"], **k}
+
+    resp = {"externas": [x("A", categoria="Nicho", evidencia_categoria="Ficha de la casa"), x("B", categoria="Árabe", evidencia_categoria="Reseña"),
+                         x("C", categoria="Nicho"),                                        # sin evidencia: no clasificada
+                         x("D", categoria="Inventada", evidencia_categoria="x"),            # categoría fuera de la taxonomía
+                         x("E", categoria="Árabe", evidencia_categoria="Reseña", es_inspiracion=True, inspirado_en="Original Z")],
+            "advertencias": []}
+    ctx = {"p": 1, "filtros": {"categoria": "Nicho"}}
+    r = ia.descubrir_externos(ctx, [], set(), llamar=prov(resp, FUENTES, n))
+    assert [e["nombre"] for e in r.datos["externas"]] == ["A"] and r.datos["externas"][0]["evidencia_categoria"] == "Ficha de la casa"
+    assert r.datos["descartados"]["otra_categoria"] == 2 and r.datos["descartados"]["sin_categoria"] == 2
+    assert n[0]["user"]["contexto"]["filtros"]["categoria"] == "Nicho" and "CATEGORÍA DE PERFUMERÍA" in n[0]["system"]
+    assert "SIN sacrificar la afinidad" in n[0]["system"]                                  # diversidad sin forzar
+    ins = ia.descubrir_externos({"p": 1, "filtros": {"categoria": "Inspiración"}}, [], set(), llamar=prov(resp, FUENTES, n))
+    assert [e["nombre"] for e in ins.datos["externas"]] == ["E"] and ins.datos["externas"][0]["inspirado_en"] == "Original Z"
+    assert len(n) == 2                                                                     # la categoría está en la huella: otra consulta
+    todos = ia.descubrir_externos({"p": 1, "filtros": {"categoria": "Cualquiera"}}, [], set(), llamar=prov(resp, FUENTES, n))
+    assert len(todos.datos["externas"]) == 5 and todos.datos["externas"][2]["categoria"] is None and todos.datos["externas"][3]["categoria"] is None
+
+
+def test_pagina_categoria_no_consulta_y_filtra_candidatos():
+    at = AppTest.from_file(PAGINA, default_timeout=90).run()
+    assert at.selectbox(key="ds_cat").value == "Cualquiera" and at.selectbox(key="ds_cat").options == usuario.CATEGORIAS_BUSQUEDA
+    at.selectbox(key="ds_cat").set_value("Independiente y artesanal").run()
+    assert not at.exception and not any(b.label == "Obtener recomendaciones" for b in at.button)    # nadie está clasificado así: nada se asume

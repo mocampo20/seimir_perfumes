@@ -11,7 +11,8 @@ import streamlit as st
 ACCENT = "#8B5CF6"
 GOLD = "#D4B483"
 CAT_COLOR = {"Árabe": "#D4B483", "Diseñador": "#C4A7FF", "Nicho": "#8B5CF6",
-             "Lujo exclusivo": "#2DD4BF", "Sin clasificar": "#6B7090"}
+             "Lujo exclusivo": "#2DD4BF", "Comercial y accesible": "#60A5FA",
+             "Independiente y artesanal": "#F59E0B", "Inspiración": "#F472B6", "Sin clasificar": "#6B7090"}
 
 CSS = """
 <style>

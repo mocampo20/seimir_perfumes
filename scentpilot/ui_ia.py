@@ -374,6 +374,61 @@ def panel_investigar(clave: str, nombre: str, marca: str, concentracion: str | N
     vista_previa(clave, previo, existentes, key, catalog)
 
 
+def _fila_identidad(i: dict) -> str:
+    return (f"<span class='sp-line'>Casa:</span> {esc(i.get('marca') or '—')}<br>"
+            f"<span class='sp-line'>Perfume:</span> {esc(i.get('nombre') or '—')}<br>"
+            f"<span class='sp-line'>Concentración:</span> {esc(i.get('concentracion') or 'No indicada')}"
+            + (f"<br><span class='sp-line'>Edición:</span> {esc(i['edicion'])}" if i.get("edicion") else ""))
+
+
+def panel_identidad(clave: str, previo: ia.Resultado, ev: dict, key: str, catalog=None) -> None:
+    """Estado de la identidad de una investigación. Si la IA solo OMITIÓ datos (p. ej. la concentración) se puede confirmar a mano
+    con la investigación ya guardada (local, sin tokens); una contradicción explícita sigue bloqueada."""
+    idn = ev["identidad"]
+    if idn["estado"] == "confirmada":
+        st.caption("Identidad confirmada por la IA con fuentes consultadas.")
+        return
+    if idn["estado"] == "manual":
+        st.success("Identidad confirmada por ti (no por las fuentes). Ya puedes elegir qué datos guardar.", icon=":material/verified_user:")
+        if st.button("Quitar mi confirmación de identidad", key=f"{key}_idrev", icon=":material/undo:"):
+            ia.revocar_confirmacion(clave)
+            st.rerun()
+        return
+    if idn["estado"] in ("contradictoria", "no_resoluble"):
+        st.error("No se puede guardar: la identidad de la investigación contradice a esta variante.")
+        for m in idn["motivos"]:
+            st.markdown(f"- {esc(m)}")
+        if catalog is not None:
+            st.info("Si el perfume está mal identificado, usa la acción «Corregir identidad» de esta ficha.")
+        return
+    st.warning("La IA dejó incompleta la identidad exacta de esta variante, así que todavía no se puede guardar. "
+               "Puedes revisar la investigación y confirmarla tú; no hace falta volver a consultar la IA.", icon=":material/rule:")
+    with st.expander("Revisar y confirmar identidad", icon=":material/fact_check:"):
+        a, b = st.columns(2)
+        a.markdown("**Tu catálogo**<br>" + _fila_identidad(verificacion.identidad_de_clave(clave)), unsafe_allow_html=True)
+        b.markdown("**Lo que investigó la IA**<br>" + _fila_identidad(previo.datos["identidad"]), unsafe_allow_html=True)
+        for m in idn["faltantes"]:
+            st.markdown(f"- {esc(m)}")
+        ev_f = verificacion.evidencia_identidad(previo.fuentes, clave)
+        if ev_f:
+            st.markdown("**Fuentes consultadas** · <span class='sp-line'>Orientativas: un título no demuestra la identidad.</span>",
+                        unsafe_allow_html=True)
+            for f in ev_f:
+                marca = ("menciona " + ", ".join(f["concentraciones"]) + (" (coincide)" if f["coincide"] else " (otra concentración)")
+                         if f["concentraciones"] else "el título no indica concentración")
+                st.markdown(f"- {esc(f['titulo'])} — <span class='sp-line'>{esc(marca)}</span>", unsafe_allow_html=True)
+        st.caption("Confirmar aquí es local: reutiliza la investigación guardada, no consume tokens ni hace otra consulta, y conserva "
+                   "su fecha, fuentes y costo. No cambia la identidad de tu catálogo.")
+        ok = st.checkbox(f"Confirmo que esta investigación corresponde a {identidad_etq(clave)}", key=f"{key}_idck")
+        if st.button("Confirmar identidad", key=f"{key}_idgo", type="primary", disabled=not ok, icon=":material/check:"):
+            try:
+                ia.confirmar_identidad(clave, previo)
+            except ia.ErrorIA as e:
+                st.error(e.mensaje)
+                return
+            st.rerun()
+
+
 def vista_previa(clave: str, previo: ia.Resultado, existentes: dict, key: str, catalog=None) -> None:
     """Vista previa de una investigación o propuesta: verificación de identidad y de cada campo, y guardado con aprobación.
     Compartida por «Investigar con IA» y el asistente de investigación."""
@@ -381,13 +436,8 @@ def vista_previa(clave: str, previo: ia.Resultado, existentes: dict, key: str, c
     if previo.origen == "simulado":
         st.info("Resultado simulado: no se puede guardar.")
         return
-    ev = verificacion.evaluar(previo.datos, previo.fuentes, clave)
-    if not ev["identidad"]["ok"]:
-        st.error("No se puede guardar: la identidad exacta de esta variante no está confirmada.")
-        for m in ev["identidad"]["motivos"]:
-            st.markdown(f"- {esc(m)}")
-        if catalog is not None:
-            st.info("Si el perfume está mal identificado, usa la acción «Corregir identidad» de esta ficha.")
+    ev = ia.evaluar_investigacion(clave, previo)
+    panel_identidad(clave, previo, ev, key, catalog)
     lista("Advertencias", previo.datos["advertencias"])
     fuentes(previo.fuentes)
     propuestos = {c: e for c, e in previo.datos["campos"].items() if e["valor"]}
@@ -409,6 +459,8 @@ def vista_previa(clave: str, previo: ia.Resultado, existentes: dict, key: str, c
                         unsafe_allow_html=True)
             marcas[c] = st.checkbox("Reemplazar el valor actual" if hay else "Guardar este dato", value=not hay and v["guardable"],
                                     key=f"{key}_ck_{c}", disabled=not v["guardable"])
+        if not ev["identidad"]["ok"]:
+            st.caption("Los datos se podrán seleccionar cuando la identidad esté confirmada.")
         if st.form_submit_button("Guardar lo seleccionado", type="primary", disabled=not ev["guardable"]):
             sel = [c for c, ok in marcas.items() if ok]
             try:
@@ -418,7 +470,7 @@ def vista_previa(clave: str, previo: ia.Resultado, existentes: dict, key: str, c
                 st.error(e.mensaje)
                 return
             ss.pop(f"{key}_res", None)
-            ui.aviso(f"Guardado: {len(r['aplicados'])} dato(s)." if r["aplicados"] else "No se guardó ningún dato.")
+            ui.aviso(("Guardado en la ficha: " + ", ".join(ETIQ[c] for c in r["aplicados"]) + ".") if r["aplicados"] else "No se guardó ningún dato.")
             st.rerun()
 
 
@@ -431,8 +483,8 @@ def ficha_ia(r) -> dict:
         out["clasificacion"] = "Inspiración"
         if isinstance(r.get("inspirado_en"), str) and r["inspirado_en"]:
             out["inspirado_en"] = r["inspirado_en"]
-    for c in ("familia", "duracion", "proyeccion", "publico", "tendencia_olfativa"):
-        if isinstance(r.get(c), str) and r[c] and r[c] != "No determinada":
+    for c in ("categoria", "familia", "duracion", "proyeccion", "publico", "tendencia_olfativa"):
+        if isinstance(r.get(c), str) and r[c] and r[c] not in ("No determinada", "Sin clasificar"):
             out[c] = r[c]
     for c in ("acordes", "notas_salida", "notas_corazon", "notas_fondo", "temporadas", "ocasiones"):
         if len(r.get(c) or []):

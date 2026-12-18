@@ -184,6 +184,21 @@ def aplicar(catalog: pd.DataFrame, base: Path | None = None) -> pd.DataFrame:
     return c
 
 
+# Filtro «Categoría de perfumería» (Descubrir). Reutiliza las categorías del catálogo; «Inspiración» NO es una categoría nueva: es la
+# clasificación independiente `clasificacion` (aroma inspirado en otro), así que no se duplica ni se confunde con el original.
+CATEGORIAS_BUSQUEDA = ["Cualquiera", "Nicho", "Árabe", "Diseñador", "Lujo exclusivo", "Inspiración", "Comercial y accesible",
+                       "Independiente y artesanal"]
+
+
+def mascara_categoria(c: pd.DataFrame, cat: str) -> pd.Series:
+    """Solo coincide con lo registrado: sin clasificar queda fuera cuando se elige una categoría concreta."""
+    if cat == "Cualquiera":
+        return pd.Series(True, index=c.index)
+    if cat == "Inspiración":
+        return (c["clasificacion"] == "Inspiración") if "clasificacion" in c else pd.Series(False, index=c.index)
+    return c["categoria"] == cat
+
+
 def filtrar(c: pd.DataFrame, q: str = "", marcas=(), categoria: str = "Todas", concentracion: str = "Todas",
             rango: tuple[float, float] | None = None, incluir_sin_precio: bool = True,
             archivados: bool = False, publico: str = "Cualquiera") -> pd.DataFrame:

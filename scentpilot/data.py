@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 XLSX = ROOT / "data" / "source" / "Catalogo_perfumes_Mexico.xlsx"
 OVERRIDES = ROOT / "data" / "user" / "categorias.json"
 
-CATEGORIAS = ["Árabe", "Diseñador", "Nicho", "Lujo exclusivo", "Sin clasificar"]
+CATEGORIAS = ["Árabe", "Diseñador", "Nicho", "Lujo exclusivo", "Comercial y accesible", "Independiente y artesanal", "Sin clasificar"]
 
 # Heurística provisional por casa. Lo que no esté aquí queda "Sin clasificar".
 _MARCAS = {

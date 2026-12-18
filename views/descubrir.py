@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from scentpilot import adn, descubrimiento as dsc, ia, personal, theme, ui_ia, ui_personal as ui, usuario
+from scentpilot import adn, data, descubrimiento as dsc, ia, personal, theme, ui_ia, ui_personal as ui, usuario
 from scentpilot.state import get_all
 
 offers, catalog, _ = get_all()
@@ -27,7 +27,11 @@ with st.container(border=True):
     temp = f[1].selectbox("Temporada", ["Cualquiera", "Primavera", "Verano", "Otoño", "Invierno"], key="ds_t")
     oca = f[2].selectbox("Ocasión", ["Cualquiera", "Diario", "Oficina", "Noche", "Citas", "Eventos formales", "Deporte"], key="ds_o")
     pres = f[3].text_input("Presupuesto máximo (MXN, opcional)", key="ds_p", placeholder="Ej. 2500") if modo != "nuevos" else ""
-    pub = st.selectbox("Público y tendencia", usuario.PUBLICOS, key="ds_pub", help=usuario.AYUDA_PUBLICO)
+    g = st.columns(2)
+    pub = g[0].selectbox("Público y tendencia", usuario.PUBLICOS, key="ds_pub", help=usuario.AYUDA_PUBLICO)
+    cat = g[1].selectbox("Categoría de perfumería", usuario.CATEGORIAS_BUSQUEDA, key="ds_cat",
+                         help="Clasificación del catálogo. «Inspiración» es un aroma inspirado en otro, no el original. Con una categoría "
+                              "concreta, lo no clasificado queda fuera (no se asume).")
     texto = st.text_area("Lo que buscas (opcional)", key="ds_txt", max_chars=300, height=70,
                          placeholder="Ej. algo fresco y elegante para oficina, sin dulce; me gustan los cítricos con madera")
 if modo == "nuevos":
@@ -60,7 +64,7 @@ contexto = {"perfumes_que_posee": adn.resumen_compacto(d, catalog),
             "perfumes_en_lista_de_deseos": ([] if modo == "deseos" else      # en ese modo los candidatos ya SON la lista de deseos
                                             [f"{_nombres.get(k, (k, ''))[1]} – {_nombres.get(k, (k, ''))[0]}" + (" [ya lo tengo]" if k in poseidos else "")
                                              for k in sorted(deseos)][:30]),
-            "filtros": {"familia": fam, "temporada": temp, "ocasion": oca, "presupuesto_mxn": pres_v, "publico": pub}}
+            "filtros": {"familia": fam, "temporada": temp, "ocasion": oca, "presupuesto_mxn": pres_v, "publico": pub, "categoria": cat}}
 
 
 def candidatos(solo_deseos: bool):
@@ -83,7 +87,12 @@ def candidatos(solo_deseos: bool):
         if sin:
             st.caption(f"{sin} perfume(s) sin clasificación de público quedan fuera de este filtro (no se asume ninguna). "
                        "Para las opciones con tendencia también hace falta la tendencia olfativa. Puedes clasificarlos en «Editar información» de su ficha.")
-    return dsc.muestra_equilibrada(c, 30, ia.huella(modo, fam, temp, oca, pres_v, texto.strip(), pub))
+    if cat != "Cualquiera":
+        sin = int((~c["categoria"].isin(data.CATEGORIAS[:-1])).sum()) if cat != "Inspiración" else 0
+        c = c[usuario.mascara_categoria(c, cat)]
+        if sin:
+            st.caption(f"{sin} perfume(s) sin categoría quedan fuera de este filtro (no se asume ninguna). Puedes clasificarlos en «Editar información» de su ficha.")
+    return dsc.muestra_equilibrada(c, 30, ia.huella(modo, fam, temp, oca, pres_v, texto.strip(), pub, cat))
 
 
 def tarjetas_catalogo(res: ia.Resultado) -> None:
@@ -97,7 +106,8 @@ def tarjetas_catalogo(res: ia.Resultado) -> None:
                 a.markdown(f"**{ui_ia.esc(r['perfume'])}** — {ui_ia.esc(r['marca'])}{ref}<br>{ui_ia.esc(ia.terminar_natural(x['motivo']) or '')}<br>"
                            f"<span class='sp-line'>{'Con datos olfativos registrados' if x['respaldo'] == 'datos_disponibles' else 'Sin datos olfativos registrados: basado en criterios generales'}"
                            f"{' · Ya está en tu lista de deseos' if x['clave'] in deseos else ''}{' · Ya lo tienes (recompra)' if x['clave'] in poseidos else ''}"
-                           f" · {ui_ia.esc(usuario.clasificacion_txt(r['publico'], r['tendencia_olfativa']))}</span>", unsafe_allow_html=True)
+                           f" · {ui_ia.esc(usuario.clasificacion_txt(r['publico'], r['tendencia_olfativa']))}"
+                           f" · Categoría: {ui_ia.esc(r['categoria'])}{' (inspiración)' if r.get('clasificacion') == 'Inspiración' else ''}</span>", unsafe_allow_html=True)
                 with b:
                     if x["clave"] not in deseos:
                         st.button("Agregar a deseos", key=f"ds_add_{x['clave']}", icon=":material/bookmark:", width="stretch",
@@ -110,11 +120,15 @@ def tarjetas_catalogo(res: ia.Resultado) -> None:
 
 def _meta(x: dict) -> dict:
     """Lo clasificado por las fuentes que se guarda al agregar al catálogo (solo con tu confirmación)."""
-    return {c: x[c] for c in ("publico", "tendencia_olfativa") if x.get(c)}
+    m = {c: x[c] for c in ("publico", "tendencia_olfativa", "categoria") if x.get(c)}
+    if x.get("es_inspiracion"):                        # clasificación independiente; no se mezcla con el original
+        m.update(clasificacion="Inspiración", inspirado_en=x["inspirado_en"])
+    return m
 
 
 def _meta_txt(x: dict) -> str:
-    return " · ".join(f"{'público' if c == 'publico' else 'tendencia'} «{v}»" for c, v in _meta(x).items()) + " según las fuentes"
+    et = {"publico": "público", "tendencia_olfativa": "tendencia", "categoria": "categoría", "clasificacion": "clasificación", "inspirado_en": "inspirado en"}
+    return " · ".join(f"{et[c]} «{v}»" for c, v in _meta(x).items()) + " según las fuentes"
 
 
 def tarjetas_externas(res: ia.Resultado) -> None:
@@ -126,6 +140,9 @@ def tarjetas_externas(res: ia.Resultado) -> None:
     if desc["otro_publico"] or desc["sin_publico"]:
         st.caption(f"Se omitieron {desc['otro_publico'] + desc['sin_publico']} sugerencia(s) que no cumplen «{pub}» o cuya clasificación no está "
                    "confirmada en las fuentes (no se asume ninguna).")
+    if desc["otra_categoria"] or desc["sin_categoria"]:
+        st.caption(f"Se omitieron {desc['otra_categoria'] + desc['sin_categoria']} sugerencia(s) que no cumplen «{cat}» o cuya categoría no está "
+                   "respaldada en las fuentes (no se asume ninguna).")
     if desc["sin_fuente"]:
         st.caption(f"Se omitieron {desc['sin_fuente']} sugerencia(s) sin una fuente consultada que las respalde.")
     if not res.datos["externas"]:
@@ -134,7 +151,11 @@ def tarjetas_externas(res: ia.Resultado) -> None:
         with st.container(border=True):
             conc = (f" · {ui_ia.esc(x['concentracion'])}" if x["concentracion"] else "") + " · " + ui_ia.esc(
                 usuario.clasificacion_txt(x["publico"], x["tendencia_olfativa"], x["origen_publico"], x["origen_tendencia"]))
+            if x.get("categoria") or x.get("es_inspiracion"):
+                conc += " · " + ui_ia.esc(x["categoria"] or "Categoría no determinada") + (f" · Inspiración de {ui_ia.esc(x['inspirado_en'])}" if x.get("es_inspiracion") else "")
             st.markdown(f"**{ui_ia.esc(x['nombre'])}** — {ui_ia.esc(x['marca'])}{conc}<br>{ui_ia.esc(ia.terminar_natural(x['motivo']) or 'Sin descripción')}", unsafe_allow_html=True)
+            if x.get("evidencia_categoria"):
+                st.caption(f"Evidencia de la categoría: {x['evidencia_categoria']}")
             ui_ia.fuentes(x["fuentes"])
             if not x["concentracion"]:
                 st.caption("La concentración no está confirmada: se agregará sin concentración y podrás corregirla.")
@@ -199,17 +220,45 @@ if not real:
 st.caption("Público = clasificación comercial; tendencia = orientación olfativa percibida (oficial de la marca o percepción de la comunidad, se rotula cuál). "
            "La búsqueda respeta ambas y no se asume nada que las fuentes no confirmen.")
 st.caption(f"Usa hasta {cfg.max_busquedas} búsquedas web (costo adicional estimado). Lo que ya está en tu catálogo se excluye.")
-if st.button("Descubrir perfumes nuevos", type="primary", icon=":material/travel_explore:", key="ds_go3", disabled=not real):
-    ui_ia.ejecutar("ds_res_nuevos", lambda: ia.descubrir_externos(contexto, excl, reg))
-res = ss.get("ds_res_nuevos") or ia.descubrir_externos(contexto, excl, reg, solo_cache=True)
+clave3 = "ds_res_nuevos_" + ia.huella(contexto)       # el resultado de la sesión pertenece a ESTOS filtros
+previo = ss.get(clave3)
+guardada = ia.descubrir_externos(contexto, excl, reg, solo_cache=True)   # solo lee la caché local: nunca consulta ni cuesta
+ultimo = previo or guardada
+ver = f"ds_ver_{clave3}"
+if ultimo is not None and ultimo.origen != "simulado":
+    f_ult = (ultimo.fecha or "")[:16].replace("T", " ")
+    c_ult = f" · costo estimado US${ultimo.costo_usd:.4f}" if ultimo.costo_usd is not None else ""
+    st.caption(f"Última consulta con estos filtros: {f_ult or 'fecha no registrada'} · {ultimo.modelo or 'modelo no registrado'}{c_ult}.")
+b1, b2 = st.columns(2)
+if guardada is None and previo is None:
+    go_nueva = b1.button("Descubrir perfumes nuevos", type="primary", icon=":material/travel_explore:", key="ds_go3", disabled=not real)
+    go_ver = False
+else:
+    go_ver = b1.button("Ver último descubrimiento", icon=":material/history:", key="ds_ver3", width="stretch",
+                       help="Muestra el resultado guardado. No hace ninguna consulta ni tiene costo.")
+    go_nueva = b2.button("Nueva búsqueda con IA", type="primary", icon=":material/travel_explore:", key="ds_go3n", width="stretch",
+                         disabled=not real, help="Consulta de pago: hace una nueva solicitud a la IA con búsqueda web.")
+if go_ver:
+    ss[ver] = True
+if go_nueva:
+    try:
+        with st.spinner("Buscando perfumes nuevos con la IA…"):
+            ss[clave3] = ia.descubrir_externos(contexto, excl, reg, forzar=guardada is not None or previo is not None)
+        ss[ver] = True
+        st.rerun()                                   # refresca los botones con el nuevo estado de la caché
+    except ia.ErrorIA as e:
+        st.error(e.mensaje + (" Se conserva el resultado anterior." if ultimo is not None else ""))   # lo anterior no se pierde
+res = ss.get(clave3) or (guardada if ss.get(ver) else None)
 if not res:
+    if guardada is not None:
+        st.info("Hay un descubrimiento guardado para estos filtros. Pulsa «Ver último descubrimiento» (sin costo) o haz una nueva búsqueda.")
     st.stop()
+if res.origen != "simulado":
+    st.caption("Resultado guardado de una consulta anterior (sin costo ahora)." if res.origen == "cache"
+               else "Resultado nuevo, generado en esta sesión con una consulta a la IA.")
 tarjetas_externas(res)
 _ex = res.datos.get("exclusiones")
 if _ex and _ex["parcial"]:
     st.caption(f"Para respetar el límite de la consulta se enviaron {_ex['enviadas']} de {_ex['total']} perfumes registrados (primero los tuyos y tu lista de deseos); "
                "todo lo registrado se descarta igualmente en la app antes de mostrarte sugerencias.")
 ui_ia.fuentes(res.fuentes)
-if res.origen != "simulado" and st.button("Actualizar descubrimiento (nueva consulta)", key="ds_re3", icon=":material/refresh:"):
-    ui_ia.ejecutar("ds_res_nuevos", lambda: ia.descubrir_externos(contexto, excl, reg, forzar=True))
-    st.rerun()

@@ -64,31 +64,66 @@ def _fuente_corresponde(f: dict, esperada: str | None) -> bool:
     return not vistas or esperada in vistas
 
 
-def identidad_ok(datos: dict, clave: str) -> dict:
-    """{'ok': bool, 'motivos': [...]} — ¿la IA confirmó EXACTAMENTE la variante `clave`?"""
+def identidad_ok(datos: dict, clave: str, confirmacion: dict | None = None) -> dict:
+    """¿La IA confirmó EXACTAMENTE la variante `clave`?
+
+    Distingue lo que FALTA (la IA omitió la concentración o no pudo confirmar: se puede resolver con una confirmación manual
+    del usuario) de lo que CONTRADICE (otra concentración, nombre, casa o edición: siempre bloquea).
+    Devuelve {'ok', 'motivos', 'estado', 'faltantes', 'contradicciones', 'resoluble', 'modo'}.
+    estado: confirmada (por la IA) | manual (por ti) | pendiente (faltan datos, resoluble) | contradictoria | no_resoluble.
+    `confirmacion` = registro de una confirmación manual vigente: solo resuelve lo faltante, nunca una contradicción.
+    """
     esp = identidad_de_clave(clave)
     ident = datos.get("identidad") or {}
-    motivos = []
+    contra, faltan, motivos_no_res = [], [], []
     conc_esp = conc_canonica(esp["concentracion"])
     if not conc_esp:
-        motivos.append("La variante no tiene una concentración reconocida: no se puede confirmar que los datos sean de ella.")
+        motivos_no_res.append("La variante no tiene una concentración reconocida: no se puede confirmar que los datos sean de ella.")
     conc_ia = conc_canonica(ident.get("concentracion"))
-    if not ident.get("confirmada"):
-        motivos.append("La IA no pudo confirmar la identidad exacta (concentración o edición)."
-                       + (f" {ident['nota']}" if ident.get("nota") else ""))
-    if not conc_ia:
-        motivos.append("La IA no indicó la concentración del perfume investigado.")
+    if not norm(ident.get("concentracion")):
+        faltan.append("La IA no indicó la concentración del perfume investigado.")
+    elif not conc_ia:
+        faltan.append(f"La concentración «{ident['concentracion']}» que indicó la IA no se reconoce.")
     elif conc_esp and conc_ia != conc_esp:
-        motivos.append(f"Concentración distinta: la variante es {conc_esp} y la IA investigó {conc_ia}.")
+        contra.append(f"Concentración distinta: la variante es {conc_esp} y la IA investigó {conc_ia}.")
+    if not ident.get("confirmada"):
+        faltan.append("La IA no pudo confirmar la identidad exacta (concentración o edición)."
+                      + (f" {ident['nota']}" if ident.get("nota") else ""))
     if ident.get("nombre") and _nombre_base(esp["nombre"]) not in {
             _nombre_base(ident["nombre"]), _nombre_base(f"{ident['nombre']} {ident.get('edicion') or ''}")}:
-        motivos.append(f"Nombre distinto: «{esp['nombre']}» frente a «{ident['nombre']}».")
+        contra.append(f"Nombre distinto: «{esp['nombre']}» frente a «{ident['nombre']}».")
     if ident.get("marca") and norm(ident["marca"]) != norm(esp["marca"]):
-        motivos.append(f"Casa distinta: «{esp['marca']}» frente a «{ident['marca']}».")
+        contra.append(f"Casa distinta: «{esp['marca']}» frente a «{ident['marca']}».")
     ed = ident.get("edicion")
     if ed and norm(ed) not in norm(esp["nombre"]) and norm(ed) not in ("original", "estandar", "clasica", "clasico", "regular"):
-        motivos.append(f"Edición no coincide con la variante: «{ed}».")
-    return {"ok": not motivos, "motivos": motivos}
+        contra.append(f"Edición no coincide con la variante: «{ed}».")
+    motivos = motivos_no_res + contra + faltan
+    if motivos_no_res or contra:
+        estado = "no_resoluble" if motivos_no_res and not contra else "contradictoria"
+    elif not faltan:
+        estado = "confirmada"
+    elif confirmacion:
+        estado = "manual"
+    else:
+        estado = "pendiente"
+    ok = estado in ("confirmada", "manual")
+    return {"ok": ok, "motivos": [] if ok else motivos, "estado": estado, "faltantes": faltan if estado in ("pendiente", "manual") else [],
+            "contradicciones": contra + motivos_no_res, "resoluble": estado == "pendiente",
+            "modo": {"confirmada": "fuentes", "manual": "manual"}.get(estado)}
+
+
+def evidencia_identidad(fuentes: list[dict], clave: str) -> list[dict]:
+    """Evidencia de las fuentes consultadas sobre la concentración: SOLO orientativa (un título no prueba la identidad).
+    [{'titulo','url','concentraciones':[...],'coincide': True|False|None}] — None = el título no menciona concentración."""
+    esp = conc_canonica(identidad_de_clave(clave)["concentracion"])
+    out = []
+    for f in fuentes or []:
+        if not f.get("url"):
+            continue
+        vistas = concs_en_texto(f"{f.get('titulo', '')} {f.get('url', '')}")
+        out.append({"titulo": f.get("titulo") or f["url"], "url": f["url"], "concentraciones": sorted(vistas),
+                    "coincide": None if not vistas else (esp in vistas if esp else None)})
+    return out
 
 
 def _campos_con_contradiccion(datos: dict) -> dict[str, str]:
@@ -112,13 +147,13 @@ def _campos_con_contradiccion(datos: dict) -> dict[str, str]:
     return out
 
 
-def evaluar(datos: dict, fuentes: list[dict], clave: str) -> dict:
+def evaluar(datos: dict, fuentes: list[dict], clave: str, confirmacion: dict | None = None) -> dict:
     """Evalúa un resultado de `ia.investigar` frente a la variante `clave`.
 
-    Devuelve {'identidad': {'ok', 'motivos'}, 'campos': {campo: {'estado', 'respaldo', 'motivos', 'guardable'}}, 'guardable': bool}
+    Devuelve {'identidad': {'ok', 'motivos', 'estado', ...}, 'campos': {campo: {'estado', 'respaldo', 'motivos', 'guardable'}}, 'guardable': bool}
     estado: verificado | reportado | interpretacion | contradictorio | sin_respaldo
     """
-    ident = identidad_ok(datos, clave)
+    ident = identidad_ok(datos, clave, confirmacion)
     esp = conc_canonica(identidad_de_clave(clave)["concentracion"])
     validas = {f["url"]: f for f in fuentes or [] if f.get("url")}
     contra = _campos_con_contradiccion(datos)

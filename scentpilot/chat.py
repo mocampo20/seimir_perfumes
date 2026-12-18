@@ -80,7 +80,7 @@ def contexto_investigacion(clave: str, base: Path | None = None) -> dict:
            "investigacion_previa": None, "fuentes_disponibles": []}
     c = ia.cache_investigacion(clave, base)
     if c:
-        ev = verificacion.evaluar(c.datos, c.fuentes, clave)
+        ev = ia.evaluar_investigacion(clave, c, base)
         out["investigacion_previa"] = {
             "fecha": c.fecha, "identidad_confirmada": ev["identidad"]["ok"], "motivos_identidad": ev["identidad"]["motivos"][:3],
             "campos": {k: {"valor": c.datos["campos"][k]["valor"], "estado": v["estado"]} for k, v in ev["campos"].items()}}

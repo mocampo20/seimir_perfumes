@@ -82,11 +82,12 @@ def sin_comercial(texto: str | None) -> str | None:
 
 
 def filtrar_externas(items: list[dict], fuentes: list[dict], registradas: set[tuple[str, str]],
-                     publico: str = "Cualquiera") -> tuple[list[dict], dict]:
+                     publico: str = "Cualquiera", categoria: str = "Cualquiera") -> tuple[list[dict], dict]:
     """Devuelve (sugerencias válidas, descartadas por motivo). Cada sugerencia queda con las fuentes consultadas que la respaldan."""
     por_url = {f["url"]: f for f in fuentes if f.get("url")}
     vistos, out = set(), []
-    desc = {"ya_registrados": 0, "sin_fuente": 0, "duplicados": 0, "otro_publico": 0, "sin_publico": 0}
+    desc = {"ya_registrados": 0, "sin_fuente": 0, "duplicados": 0, "otro_publico": 0, "sin_publico": 0,
+            "otra_categoria": 0, "sin_categoria": 0}
     for x in items:
         ident = (norm(x["marca"]), _nombre_base(x["nombre"]))
         if ident in registradas:
@@ -101,6 +102,11 @@ def filtrar_externas(items: list[dict], fuentes: list[dict], registradas: set[tu
             falta = not pub_ or (usuario._REQUISITO[publico][1] is not None and not tend)       # sin dato = no confirmado; con dato distinto = otro
             desc["sin_publico" if falta else "otro_publico"] += 1
             continue
+        if categoria != "Cualquiera":                      # categoría concreta: solo lo confirmado con evidencia; lo dudoso se excluye
+            insp, cat_ = bool(x.get("es_inspiracion")), x.get("categoria")
+            if not (insp if categoria == "Inspiración" else (cat_ == categoria and not insp)):
+                desc["sin_categoria" if not insp and not cat_ else "otra_categoria"] += 1
+                continue
         resp = [por_url[u] for u in x.get("respaldo", []) if u in por_url]
         if not resp:
             desc["sin_fuente"] += 1
@@ -108,5 +114,7 @@ def filtrar_externas(items: list[dict], fuentes: list[dict], registradas: set[tu
         vistos.add(ident)
         out.append({"nombre": x["nombre"], "marca": x["marca"], "concentracion": conc_canonica(x.get("concentracion")), "publico": pub_, "origen_publico": x.get("origen_publico") if pub_ else None,
                     "tendencia_olfativa": tend, "origen_tendencia": x.get("origen_tendencia") if tend else None,
+                    "categoria": x.get("categoria"), "evidencia_categoria": x.get("evidencia_categoria") if x.get("categoria") else None,
+                    "es_inspiracion": bool(x.get("es_inspiracion")), "inspirado_en": x.get("inspirado_en") if x.get("es_inspiracion") else None,
                     "motivo": sin_comercial(x.get("motivo")), "fuentes": resp})
     return out, desc
