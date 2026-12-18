@@ -9,35 +9,27 @@ theme.inject()
 st.logo(str(Path(__file__).parent / "assets" / "brand" / "logo.svg"), size="large")
 
 
-def soon(titulo, desc, inc="Incremento 3"):
-    def _p():
-        theme.soon(titulo, desc, inc)
-    return _p
-
-
-def page(fn, titulo, icono, path):
-    return st.Page(fn, title=titulo, icon=f":material/{icono}:", url_path=path)
-
-
 nav = st.navigation({
     "": [st.Page("views/dashboard.py", title="Inicio", icon=":material/home:", default=True)],
     "Mi colección": [
         st.Page("views/catalogo.py", title="Catálogo de perfumes", icon=":material/menu_book:"),
-        page(soon("Mi colección (Lo tengo)", "Todos los perfumes que ya tienes."), "Mi colección (Lo tengo)", "inventory_2", "coleccion"),
-        page(soon("Lista de deseos (Por comprar)", "Perfumes que te gustaría adquirir."), "Lista de deseos (Por comprar)", "favorite", "deseos"),
+        st.Page("views/agregar.py", title="Agregar perfume", icon=":material/add_circle:"),
+        st.Page("views/coleccion.py", title="Mi colección (Lo tengo)", icon=":material/inventory_2:", url_path="coleccion"),
+        st.Page("views/deseos.py", title="Lista de deseos (Por comprar)", icon=":material/favorite:", url_path="deseos"),
     ],
     "Descubrimiento": [
-        page(soon("Descubrir perfumes", "Explora aromas nuevos.", "Incremento 5"), "Descubrir perfumes", "explore", "descubrir"),
-        page(soon("Mi ADN olfativo", "Tu huella olfativa.", "Incremento 5"), "Mi ADN olfativo", "fingerprint", "adn"),
-        page(soon("Recomendador IA", "Sugerencias según tus gustos y presupuesto.", "Incremento 7"), "Recomendador IA", "auto_awesome", "ia"),
+        st.Page("views/comparar_aromas.py", title="Comparar perfumes", icon=":material/compare_arrows:"),
+        st.Page("views/descubrir.py", title="Descubrir perfumes", icon=":material/explore:", url_path="descubrir"),
+        st.Page("views/adn.py", title="Mi ADN olfativo", icon=":material/fingerprint:", url_path="adn"),
+        st.Page("views/asesor.py", title="Recomendador IA", icon=":material/auto_awesome:", url_path="ia"),
     ],
     "Compras y finanzas": [
-        st.Page("views/comparador.py", title="Comparador de precios", icon=":material/shopping_cart:"),
-        page(soon("Alertas de ofertas", "Avisos cuando baje el precio de tus perfumes.", "Incremento 6"), "Alertas de ofertas", "notifications", "alertas"),
-        page(soon("Mis gastos", "Controla cuánto inviertes en tu colección.", "Incremento 4"), "Mis gastos", "payments", "gastos"),
-        page(soon("Presupuestos", "Define y sigue tus presupuestos.", "Incremento 4"), "Presupuestos", "savings", "presupuestos"),
-        page(soon("Estadísticas", "Tendencias de tu colección.", "Incremento 4"), "Estadísticas", "bar_chart", "estadisticas"),
+        st.Page("views/precios.py", title="Precios de referencia", icon=":material/sell:", url_path="precios"),
+        st.Page("views/distribuidores.py", title="Mis distribuidores", icon=":material/storefront:", url_path="distribuidores"),
+        st.Page("views/gastos.py", title="Mis gastos", icon=":material/payments:", url_path="gastos"),
+        st.Page("views/presupuestos.py", title="Presupuestos", icon=":material/savings:", url_path="presupuestos"),
+        st.Page("views/estadisticas.py", title="Estadísticas", icon=":material/bar_chart:", url_path="estadisticas"),
     ],
-    "Sistema": [page(soon("Configuración", "Preferencias de la app.", "Incremento 3"), "Configuración", "settings", "config")],
+    "Sistema": [st.Page("views/configuracion.py", title="Configuración", icon=":material/settings:", url_path="config")],
 })
 nav.run()

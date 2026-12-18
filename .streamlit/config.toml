@@ -13,3 +13,6 @@ secondaryBackgroundColor = "#1B2032"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+maxUploadSize = 3

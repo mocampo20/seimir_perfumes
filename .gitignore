@@ -18,3 +18,6 @@ secrets.toml
 # Datos personales y fuente original
 data/user/
 data/source/*.xlsx
+
+# Plantilla de variables sin secretos: sí se versiona
+!.env.example

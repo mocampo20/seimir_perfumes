@@ -26,11 +26,14 @@ h1,h2,h3{letter-spacing:-.01em}
  border:1px solid #34394F;border-radius:16px;padding:16px 18px;height:100%}
 .sp-kpi{display:flex;gap:14px;align-items:center}
 .sp-kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#D4B483;background:rgba(212,180,131,.12)}
-.sp-kpi .l{font-size:.78rem;color:#B7B5C9}.sp-kpi .v{font-size:1.55rem;font-weight:650;line-height:1.15}
+.sp-kpi{min-width:0}.sp-kpi .l{font-size:.78rem;color:#B7B5C9}
+.sp-kpi .v{font-size:clamp(1.15rem,1.7vw,1.55rem);font-weight:650;line-height:1.15;overflow-wrap:anywhere}
 .sp-kpi .v small{font-size:.7rem;color:#B7B5C9;font-weight:500}
 .sp-badge{display:inline-block;font-size:.66rem;padding:2px 9px;border-radius:99px;font-weight:600;letter-spacing:.03em;vertical-align:middle}
 .sp-imp{background:rgba(45,212,191,.12);color:#5eead4;border:1px solid rgba(45,212,191,.35)}
 .sp-sim{background:rgba(212,180,131,.10);color:#D4B483;border:1px dashed rgba(212,180,131,.55)}
+.sp-ia{background:rgba(139,92,246,.16);color:#C4A7FF;border:1px solid rgba(196,167,255,.45)}
+.sp-old{background:rgba(240,138,138,.10);color:#F08A8A;border:1px solid rgba(240,138,138,.45)}
 .sp-title{font-weight:600;font-size:1.02rem;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 @media(max-width:900px){.sp-grid{grid-template-columns:repeat(2,1fr)}}
@@ -51,8 +54,43 @@ h1,h2,h3{letter-spacing:-.01em}
 .sp-hero{font-size:2rem;font-weight:650;margin-bottom:.2rem}
 .sp-hero:after{content:"";display:block;width:44px;height:2px;background:#D4B483;margin-top:8px}
 .sp-soon{text-align:center;padding:70px 20px}.sp-soon .ic{font-size:3rem}
+.sp-vacio{text-align:center;padding:14px 12px;border:1px dashed #34394F;border-radius:12px}
+.sp-vacio h4{margin:4px 0 2px;font-size:.98rem}.sp-vacio p{margin:0;font-size:.82rem;color:#B7B5C9}
 div[data-testid="stMetric"]{background:#1B2032;border:1px solid #34394F;border-radius:14px;padding:12px 16px}
+div[data-testid="stMetricValue"],div[data-testid="stMetricValue"]>div,div[data-testid="stMetricValue"] p{overflow:visible!important;
+ text-overflow:clip!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.2;font-size:clamp(1.1rem,1.9vw,1.75rem)}
+div[data-testid="stMetricLabel"] p,div[data-testid="stMetricLabel"]>div{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+div[data-baseweb="select"] [class*="ValueContainer"] div{white-space:normal;text-overflow:clip}
+div[data-testid="stChatMessage"] p{line-height:1.5;margin:.2rem 0 .5rem}div[data-testid="stChatMessage"] li{margin:.15rem 0}
+div[data-testid="stChatMessage"] strong{color:#D4B483}div[data-testid="stChatMessage"] h1,div[data-testid="stChatMessage"] h2,
+div[data-testid="stChatMessage"] h3,div[data-testid="stChatMessage"] h4{font-size:1rem;margin:.5rem 0 .25rem;color:#C4A7FF}
 .stButton>button,.stLinkButton>a{border-radius:10px}
+.sp-conf{display:inline-block;font-size:.7rem;padding:1px 9px;border-radius:999px;border:1px solid;margin-right:6px}
+.sp-conf.ok{color:#7FD1A8;border-color:#7FD1A866}.sp-conf.no{color:#E8847A;border-color:#E8847A66}.sp-conf.ev{color:#A99BFF;border-color:#A99BFF66}
+.sp-tag{display:inline-block;font-size:.78rem;padding:3px 11px;margin:0 6px 6px 0;border-radius:99px;
+ background:rgba(139,92,246,.16);border:1px solid rgba(196,167,255,.35);color:#C4A7FF}
+.sp-tag.g{background:rgba(212,180,131,.10);border-color:rgba(212,180,131,.4);color:#D4B483}
+.sp-na{color:#8a8ca5;font-style:italic}
+.sp-lbl{color:#B7B5C9;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;margin:10px 0 4px}
+.sp-hero-img{width:100%;border-radius:18px;border:1px solid #34394F;display:block}
+.sp-cmp{width:100%;border-collapse:collapse;font-size:.86rem}
+.sp-cmp th,.sp-cmp td{border-bottom:1px solid #34394F;padding:10px 12px;text-align:left;vertical-align:top}
+.sp-tag{display:inline-block;font-size:.66rem;padding:0 7px;margin-left:6px;border-radius:999px;border:1px solid;white-space:nowrap;vertical-align:middle}
+.sp-tag.registrado{color:#D4B483;border-color:#D4B48366}.sp-tag.verificado{color:#7FD1A8;border-color:#7FD1A866}
+.sp-tag.reportado{color:#A99BFF;border-color:#A99BFF66}.sp-tag.provisional{color:#E8B86D;border-color:#E8B86D66;border-style:dashed}
+.sp-cmp .ia{display:block;margin-top:4px;font-size:.78rem;color:#A99BFF}
+.sp-cmp th{color:#D4B483;font-weight:600;width:170px}.sp-cmp img{width:90px;border-radius:12px}
+.sp-st{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;padding:2px 9px;margin:6px 6px 0 0;border-radius:99px;
+ font-weight:600;border:1px solid}
+.sp-st.own{color:#2DD4BF;border-color:rgba(45,212,191,.45);background:rgba(45,212,191,.10)}
+.sp-st.wish{color:#C4A7FF;border-color:rgba(196,167,255,.45);background:rgba(139,92,246,.14)}
+.sp-st.fav{color:#D4B483;border-color:rgba(212,180,131,.5);background:rgba(212,180,131,.10)}
+.sp-stars{color:#D4B483;letter-spacing:2px;font-size:.9rem}.sp-stars s{color:#4a4f68;text-decoration:none}
+.sp-perf .est{min-height:30px}
+.sp-pri{font-size:.66rem;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid}
+.sp-pri.Alta{color:#F08A8A;border-color:rgba(240,138,138,.5)}.sp-pri.Media{color:#D4B483;border-color:rgba(212,180,131,.5)}
+.sp-pri.Baja{color:#2DD4BF;border-color:rgba(45,212,191,.5)}
+.sp-line{color:#B7B5C9;font-size:.76rem;line-height:1.5}.sp-line b{color:#F2F0FA}
 </style>
 """
 
@@ -70,6 +108,10 @@ def badge(kind: str) -> str:
     """kind: 'imp' (importado del Excel) o 'sim' (simulado de demostración)."""
     if kind == "imp":
         return "<span class='sp-badge sp-imp'>IMPORTADO</span>"
+    if kind in ("mock", "ia", "cache", "old"):
+        txt = {"mock": "SIMULADO", "ia": "GENERADO POR IA", "cache": "EN CACHÉ", "old": "DESACTUALIZADO"}[kind]
+        cls = {"mock": "sp-sim", "ia": "sp-ia", "cache": "sp-imp", "old": "sp-old"}[kind]
+        return f"<span class='sp-badge {cls}'>{txt}</span>"
     return "<span class='sp-badge sp-sim'>DEMO</span>"
 
 
@@ -83,11 +125,13 @@ _ICONS = {  # iconos lineales monocromáticos (SVG inline)
     "corazon": "<path d='M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z'/>",
     "cartera": "<rect x='3' y='6' width='18' height='13' rx='3'/><path d='M3 10h18M16 14h2'/>",
     "tendencia": "<path d='M4 17l5-5 4 4 7-8M15 8h5v5'/>",
+    "estrella": "<path d='M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.800L12 16.800 6.800 19.600l1-5.800L3.500 9.700l5.900-.8z'/>",
+    "marcador": "<path d='M7 4h10v16l-5-3.500L7 20z'/>",
 }
 
 
-def icon(nombre: str) -> str:
-    return ("<svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' "
+def icon(nombre: str, size: int = 22) -> str:
+    return (f"<svg width='{size}' height='{size}' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' "
             f"stroke-linecap='round' stroke-linejoin='round'>{_ICONS[nombre]}</svg>")
 
 
@@ -118,7 +162,26 @@ def placeholder(perfume: str, marca: str) -> str:
     return "data:image/svg+xml;utf8," + quote(svg)
 
 
-def perfume_card(r, precio_txt: str | None = None) -> str:
+def estrellas(n) -> str:
+    n = int(n or 0)
+    return f"<span class='sp-stars'>{'★' * n}<s>{'★' * (5 - n)}</s></span>"
+
+
+def estado_chips(est: dict) -> str:
+    """Estado personal: turquesa = en colección, violeta = en deseos, dorado = favorito."""
+    out = ""
+    if est["botellas"]:
+        out += f"<span class='sp-st own'>{icon('frasco', 12)}Lo tengo" + (f" · {est['botellas']}" if est['botellas'] > 1 else "") + "</span>"
+    if est["deseo"]:
+        out += f"<span class='sp-st wish'>{icon('marcador', 12)}En deseos</span>"
+    if est["favorito"]:
+        out += f"<span class='sp-st fav'>{icon('estrella', 12)}Favorito</span>"
+    if est["estrellas"]:
+        out += f" {estrellas(est['estrellas'])}"
+    return out or "<span class='sp-na' style='font-size:.72rem'>Sin estado personal</span>"
+
+
+def perfume_card(r, precio_txt: str | None = None, img: str | None = None, estado: str = "") -> str:
     color = CAT_COLOR.get(r["categoria"], "#7C7A99")
     if precio_txt is None:
         precio_txt = (f"Desde ${r['precio_min']:,.2f} MXN" if r["ofertas"] else "Sin precio registrado")
@@ -126,11 +189,12 @@ def perfume_card(r, precio_txt: str | None = None) -> str:
                if r["ofertas"] else "Sin ofertas registradas")
     conc = "Concentración no disponible" if pd.isna(r["concentracion"]) else str(r["concentracion"])
     pres = r["presentaciones"] or "Tamaño no disponible"
-    return (f"<div class='sp-perf'><img src=\"{placeholder(r['perfume'], r['marca'])}\" alt=''>"
+    return (f"<div class='sp-perf'><img src=\"{img or placeholder(r['perfume'], r['marca'])}\" alt=''>"
             f"<div class='b'><div class='n'>{html.escape(r['perfume'])}</div><div class='m'>{html.escape(r['marca'])}"
             f" · {html.escape(conc)}</div><div class='m'>{html.escape(pres)} · {ofertas}</div>"
             f"<span class='sp-chip' style='color:{color};border-color:{color}66'>{html.escape(r['categoria'])}</span>"
-            f"<div class='p'>{precio_txt}</div><div class='m'>Precio de referencia</div></div></div>")
+            f"<div class='p'>{precio_txt}</div><div class='m'>Precio de referencia</div>"
+            + (f"<div class='est'>{estado}</div>" if estado else "") + "</div></div>")
 
 
 def row_item(perfume: str, marca: str, linea: str, derecha: str = "") -> str:
@@ -141,5 +205,38 @@ def row_item(perfume: str, marca: str, linea: str, derecha: str = "") -> str:
 
 def soon(titulo: str, descripcion: str, incremento: str) -> None:
     header(titulo, descripcion)
-    st.markdown(f"<div class='sp-card sp-soon'><div class='ic'>{icon(icono)}</div><h3>Próximamente</h3>"
+    st.markdown(f"<div class='sp-card sp-soon'><div class='ic' style='color:#D4B483'>{icon('frasco', 44)}</div><h3>Próximamente</h3>"
                 f"<p style='color:#B7B5C9'>Esta sección llegará en el {incremento}.</p></div>", unsafe_allow_html=True)
+
+
+def tags(valores, clase: str = "") -> str:
+    """Lista -> etiquetas; vacío -> 'No disponible'."""
+    if not valores:
+        return "<span class='sp-na'>No disponible</span>"
+    return "".join(f"<span class='sp-tag {clase}'>{html.escape(str(v))}</span>" for v in valores)
+
+
+def dato(v) -> str:
+    """Valor escalar o lista -> texto HTML seguro; vacío -> 'No disponible'."""
+    if isinstance(v, (list, tuple)):
+        v = ", ".join(map(str, v))
+    if v is None or (not isinstance(v, str) and pd.isna(v)) or v == "":
+        return "<span class='sp-na'>No disponible</span>"
+    return html.escape(str(v))
+
+
+def tarjeta(r, img: str | None, cuerpo: str) -> str:
+    """Tarjeta personal (colección / deseos): imagen, nombre, casa y un cuerpo HTML ya escapado."""
+    color = CAT_COLOR.get(r["categoria"], "#7C7A99")
+    conc = "Concentración no disponible" if pd.isna(r["concentracion"]) else str(r["concentracion"])
+    return (f"<div class='sp-perf'><img src=\"{img or placeholder(r['perfume'], r['marca'])}\" alt=''>"
+            f"<div class='b'><div class='n'>{html.escape(r['perfume'])}</div><div class='m'>{html.escape(r['marca'])}"
+            f" · {html.escape(conc)}</div>"
+            f"<span class='sp-chip' style='color:{color};border-color:{color}66'>{html.escape(r['categoria'])}</span>"
+            f"{cuerpo}</div></div>")
+
+
+def vacio(titulo: str, texto: str) -> None:
+    """Estado vacío compacto (sin tarjeta propia: se puede usar dentro de un contenedor con borde)."""
+    st.markdown(f"<div class='sp-vacio'><div style='color:#D4B483'>{icon('frasco', 26)}</div>"
+                f"<h4>{html.escape(titulo)}</h4><p>{html.escape(texto)}</p></div>", unsafe_allow_html=True)
